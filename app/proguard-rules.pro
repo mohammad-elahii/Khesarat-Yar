@@ -16,6 +16,20 @@
 # debugging stack traces.
 #-keepattributes SourceFile,LineNumberTable
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep Kotlinx Serialization generated classes and navigation routes
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
+
+-keepclassmembers class kotlinx.serialization.json.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kotlinx.serialization.json.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.example.insurance.navigation.**$$serializer { *; }
+-keepclassmembers class com.example.insurance.navigation.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.example.insurance.navigation.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}

@@ -1,8 +1,7 @@
 package com.example.insurance.victimNotificationScreen
 
-
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,120 +14,134 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
-import com.example.insurance.ui.theme.gradient
+import com.example.insurance.core.ui.R as CoreUiR
+import com.example.insurance.data.model.NotificationItem
+import com.example.insurance.ui.components.EmptyStateView
 
 @Composable
 fun NotificationsScreen(
-    navController: NavController,
+    notifications: List<NotificationItem>,
+    onNotificationClick: (String) -> Unit,
+    onMarkAllRead: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    // Convert static list to a mutable state so UI updates when marked as read
-    var notificationList by remember { mutableStateOf(initialNotifications) }
-
-    // Grouping the notifications by their timeline property ("امروز", "دیروز")
-    val groupedNotifications = remember(notificationList) {
-        notificationList.groupBy { it.timeline }
+    val groupedNotifications = remember(notifications) {
+        notifications.groupBy { it.timeline }
+    }
+    val hasUnread = remember(notifications) {
+        notifications.any { !it.isRead }
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Card(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primary
-            ),
+                .padding(padding)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.Top
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.Top
+            Spacer(Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Spacer(Modifier.height(16.dp))
-
-                // Top Header Row with Title and "Mark all as read" button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            "اعلان ها",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "آخرین اطلاعیه ها و پیشنهادها",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(0.8f)
-                        )
-                    }
-
+                Column {
                     Text(
-                        text = "خواندن همه",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier
-                            .background(color = MaterialTheme.colorScheme.onBackground, shape = RoundedCornerShape(50))
-                            .clip(RoundedCornerShape(50))
-                            .clickable {
-                                // Map over list and set all 'read' states to true
-                                notificationList = notificationList.map { it.copy(read = true) }
-                            }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                        text = "اعلان‌ها",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "آخرین اطلاعیه‌ها و پیشنهادها",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                Spacer(Modifier.height(16.dp))
-                HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "خواندن همه",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (hasUnread) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    },
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            color = if (hasUnread) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            }
+                        )
+                        .clickable(enabled = hasUnread, onClick = onMarkAllRead)
+                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                )
+            }
 
-                // Scrollable List displaying headers and item items
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(
+                thickness = 0.8.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
+            Spacer(Modifier.height(12.dp))
+
+            if (notifications.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    EmptyStateView(
+                        iconRes = CoreUiR.drawable.ic_bell,
+                        title = "اعلانی وجود ندارد",
+                        subtitle = "اطلاعیه‌ها و پیشنهادهای جدید اینجا نمایش داده می‌شوند"
+                    )
+                }
+            } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = 16.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(bottom = 108.dp)
                 ) {
                     groupedNotifications.forEach { (timelineSection, messageList) ->
-                        // 1. Time Category Header
-                        item {
+                        item(key = "header_$timelineSection") {
                             TimelineHeader(title = timelineSection)
                         }
 
-                        // 2. Notifications falling under this category
-                        items(messageList) { notification ->
-                            NotificationItem(notification)
+                        items(
+                            items = messageList,
+                            key = { it.id }
+                        ) { notification ->
+                            NotificationCard(
+                                notification = notification,
+                                onClick = { onNotificationClick(notification.id) }
+                            )
                         }
                     }
                 }
@@ -138,42 +151,52 @@ fun NotificationsScreen(
 }
 
 @Composable
-fun TimelineHeader(title: String) {
+private fun TimelineHeader(title: String) {
     Box(
         modifier = Modifier
             .padding(vertical = 4.dp)
             .background(
-                color = MaterialTheme.colorScheme.onPrimary.copy(0.6f),
+                color = MaterialTheme.colorScheme.surfaceVariant,
                 shape = RoundedCornerShape(50)
             )
-            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .padding(horizontal = 14.dp, vertical = 5.dp)
     ) {
         Text(
             text = title,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary,
-
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
 @Composable
-fun NotificationItem(notification: Notification) {
-    // Dynamic background changes cleaner from unread to read state
-    val cardBackground = if (notification.read) {
-        MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
-    } else {
-        MaterialTheme.colorScheme.onBackground
-    }
-
+private fun NotificationCard(
+    notification: NotificationItem,
+    onClick: () -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10),
-        colors = CardDefaults.cardColors(containerColor = cardBackground),
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (notification.isRead) {
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+            } else {
+                MaterialTheme.colorScheme.surface
+            }
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (notification.isRead) {
+                MaterialTheme.colorScheme.outlineVariant
+            } else {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            }
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (notification.isRead) 0.dp else 1.5.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
-        ) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -182,31 +205,35 @@ fun NotificationItem(notification: Notification) {
                 Text(
                     text = notification.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    fontSize = 16.sp
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 15.sp,
+                    modifier = Modifier.weight(1f)
                 )
 
-                if (!notification.read) {
+                if (!notification.isRead) {
                     Box(
                         modifier = Modifier
-                            .size(8.dp)
-                            .background(MaterialTheme.colorScheme.onPrimary, RoundedCornerShape(50))
+                            .size(9.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
                     )
                 }
             }
 
             Spacer(Modifier.height(6.dp))
+
             Text(
                 text = notification.message,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimary
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(8.dp))
+
             Text(
                 text = notification.time,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
         }
     }

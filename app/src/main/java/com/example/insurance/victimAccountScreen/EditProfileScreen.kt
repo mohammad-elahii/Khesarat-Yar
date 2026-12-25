@@ -1,8 +1,19 @@
 package com.example.insurance.victimAccountScreen
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -10,224 +21,210 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavController
 import com.example.insurance.R
+import com.example.insurance.data.model.AccountDetail
+import com.example.insurance.data.model.avatarOptions
+import com.example.insurance.ui.components.AppLabeledTextField
+import com.example.insurance.ui.components.ScreenTopBar
+import com.example.insurance.util.InputValidators
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditProfilescreen(
-    navController: NavController,
+fun EditProfileScreen(
     account: AccountDetail,
-    onEditsubmit: (AccountDetail) -> Unit,
+    onBackClick: () -> Unit,
+    onEditSubmit: (AccountDetail) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var fnameField by remember { mutableStateOf(TextFieldValue(account.fNmae)) }
-    var lnameField by remember { mutableStateOf(TextFieldValue(account.lName)) }
-    var phoneNumberField by remember { mutableStateOf(TextFieldValue(account.phoneNumber)) }
-    var emailField by remember { mutableStateOf(TextFieldValue(account.email)) }
+    var firstName by rememberSaveable { mutableStateOf(account.firstName) }
+    var lastName by rememberSaveable { mutableStateOf(account.lastName) }
+    var phoneNumber by rememberSaveable { mutableStateOf(account.phoneNumber) }
+    var email by rememberSaveable { mutableStateOf(account.email) }
+    var selectedAvatarRes by rememberSaveable { mutableIntStateOf(account.avatarRes) }
 
-    var selectedPfpRes by remember { mutableStateOf(account.pfp) }
     var showAvatarSheet by remember { mutableStateOf(false) }
+    var showErrors by rememberSaveable { mutableStateOf(false) }
+
+    val firstNameError = if (showErrors && firstName.isBlank()) "نام الزامی است" else null
+    val lastNameError = if (showErrors && lastName.isBlank()) "نام خانوادگی الزامی است" else null
+    val emailError = if (showErrors && !InputValidators.isValidEmail(email)) "فرمت ایمیل معتبر نیست" else null
+    val phoneError = if (showErrors && !InputValidators.isValidPhone(phoneNumber)) "شماره تماس باید ۱۱ رقم و با 09 شروع شود" else null
 
     fun submitEdit() {
-        if (fnameField.text.isBlank() || lnameField.text.isBlank()) return
+        val isValid = firstName.isNotBlank() &&
+            lastName.isNotBlank() &&
+            InputValidators.isValidEmail(email) &&
+            InputValidators.isValidPhone(phoneNumber)
 
-        val newAccount = AccountDetail(
-            fNmae = fnameField.text,
-            lName = lnameField.text,
-            phoneNumber = phoneNumberField.text,
-            email = emailField.text,
-            pfp = selectedPfpRes // Saves the newly selected avatar ID
+        if (!isValid) {
+            showErrors = true
+            return
+        }
+
+        onEditSubmit(
+            AccountDetail(
+                firstName = firstName.trim(),
+                lastName = lastName.trim(),
+                phoneNumber = phoneNumber.trim(),
+                email = email.trim(),
+                avatarRes = selectedAvatarRes
+            )
         )
-
-        onEditsubmit(newAccount)
-        navController.popBackStack()
     }
 
     Scaffold(
-        containerColor = Color.Transparent,
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Card(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)
+                .padding(padding)
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Top
         ) {
-            Column(
+            ScreenTopBar(
+                title = "اطلاعات شخصی",
+                onBackClick = onBackClick
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Top
+                    .size(110.dp)
+                    .clip(CircleShape)
+                    .clickable { showAvatarSheet = true },
+                contentAlignment = Alignment.Center
             ) {
-                Spacer(Modifier.height(24.dp))
+                Box(
+                    modifier = Modifier
+                        .size(100.dp)
+                        .background(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = selectedAvatarRes),
+                        contentDescription = "تصویر حساب کاربری",
+                        modifier = Modifier.size(60.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
 
                 Box(
                     modifier = Modifier
-                        .size(110.dp)
-                        .clickable { showAvatarSheet = true }, // Opens sheet on tap
+                        .size(32.dp)
+                        .align(Alignment.BottomStart)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(100.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.background,
-                                shape = CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = selectedPfpRes),
-                            contentDescription = "Profile Picture",
-                            modifier = Modifier.size(60.dp),
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .align(Alignment.BottomStart)
-                            .background(MaterialTheme.colorScheme.onPrimary, CircleShape)
-                            .clickable { showAvatarSheet = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_edit), // Replace with your pencil/edit icon asset if available
-                            contentDescription = "Edit Avatar",
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(32.dp))
-
-                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-                    Text("نام", style = MaterialTheme.typography.titleMedium, color = Color.Black)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = fnameField,
-                        onValueChange = { fnameField = it },
-                        shape = RoundedCornerShape(30),
-                        modifier = Modifier.fillMaxWidth(),
-                        maxLines = 1,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.onPrimary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.onBackground,
-                            focusedContainerColor = MaterialTheme.colorScheme.primary,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.background
-                        ),
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_edit),
+                        contentDescription = "ویرایش تصویر",
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onPrimary
                     )
                 }
-
-                Spacer(Modifier.height(16.dp))
-
-                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-                    Text(
-                        "نام خانوادگی",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.Black
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = lnameField,
-                        onValueChange = { lnameField = it },
-                        shape = RoundedCornerShape(30),
-                        modifier = Modifier.fillMaxWidth(),
-                        maxLines = 1,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.onPrimary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.onBackground,
-                            focusedContainerColor = MaterialTheme.colorScheme.primary,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.background
-                        ),
-                    )
-                }
-
-                Spacer(Modifier.height(16.dp))
-
-                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-                    Text("ایمیل", style = MaterialTheme.typography.titleMedium, color = Color.Black)
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = emailField,
-                        onValueChange = { emailField = it },
-                        shape = RoundedCornerShape(30),
-                        modifier = Modifier.fillMaxWidth(),
-                        maxLines = 1,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.onPrimary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.onBackground,
-                            focusedContainerColor = MaterialTheme.colorScheme.primary,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.background
-                        ),
-                    )
-                }
-
-                Spacer(Modifier.height(16.dp))
-
-                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
-                    Text(
-                        "شماره تماس",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.Black
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = phoneNumberField,
-                        onValueChange = { phoneNumberField = it },
-                        shape = RoundedCornerShape(30),
-                        modifier = Modifier.fillMaxWidth(),
-                        maxLines = 1,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = MaterialTheme.colorScheme.onPrimary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.onBackground,
-                            focusedContainerColor = MaterialTheme.colorScheme.primary,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.background
-                        ),
-                    )
-                }
-
-                Spacer(Modifier.height(32.dp))
-
-                Button(
-                    onClick = { submitEdit() },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.onPrimary),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        "اعمال تغییرات",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Spacer(Modifier.height(24.dp))
             }
+
+            Spacer(Modifier.height(28.dp))
+
+            AppLabeledTextField(
+                label = "نام",
+                value = firstName,
+                onValueChange = { firstName = it },
+                errorMessage = firstNameError
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            AppLabeledTextField(
+                label = "نام خانوادگی",
+                value = lastName,
+                onValueChange = { lastName = it },
+                errorMessage = lastNameError
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            AppLabeledTextField(
+                label = "ایمیل",
+                value = email,
+                onValueChange = { email = it },
+                keyboardType = KeyboardType.Email,
+                errorMessage = emailError
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            AppLabeledTextField(
+                label = "شماره تماس",
+                value = phoneNumber,
+                onValueChange = { phoneNumber = it },
+                keyboardType = KeyboardType.Phone,
+                imeAction = ImeAction.Done,
+                errorMessage = phoneError
+            )
+
+            Spacer(Modifier.height(28.dp))
+
+            Button(
+                onClick = ::submitEdit,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary
+                ),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(
+                    text = "اعمال تغییرات",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
         }
     }
 
-    // --- BOTTOM SHEET MODAL SELECTOR ---
     if (showAvatarSheet) {
         ModalBottomSheet(
             onDismissRequest = { showAvatarSheet = false },
             sheetState = rememberModalBottomSheetState(),
-            containerColor = MaterialTheme.colorScheme.primary
+            containerColor = MaterialTheme.colorScheme.surface
         ) {
             Column(
                 modifier = Modifier
@@ -239,10 +236,10 @@ fun EditProfilescreen(
                     text = "انتخاب تصویر حساب کاربری",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 16.dp)
                 )
 
-                // Displays avatars in an elegant grid format
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -251,29 +248,48 @@ fun EditProfilescreen(
                         .fillMaxWidth()
                         .heightIn(max = 200.dp)
                 ) {
-                    items(avatarOptions) { avatarRes ->
+                    items(
+                        items = avatarOptions,
+                        key = { it }
+                    ) { avatarRes ->
+                        val isSelected = selectedAvatarRes == avatarRes
                         Box(
                             modifier = Modifier
                                 .size(70.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (selectedPfpRes == avatarRes) MaterialTheme.colorScheme.onBackground.copy(
-                                        0.2f
-                                    )
-                                    else MaterialTheme.colorScheme.onBackground
+                                    if (isSelected) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    }
+                                )
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.border(
+                                            width = 2.5.dp,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            shape = CircleShape
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
                                 )
                                 .clickable {
-                                    selectedPfpRes = avatarRes
-                                    showAvatarSheet = false // Automatically dismisses on pick
+                                    selectedAvatarRes = avatarRes
+                                    showAvatarSheet = false
                                 },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 painter = painterResource(id = avatarRes),
-                                contentDescription = "Avatar Option",
+                                contentDescription = "گزینه تصویر پروفایل",
                                 modifier = Modifier.size(40.dp),
-                                tint = if (selectedPfpRes == avatarRes) MaterialTheme.colorScheme.secondary
-                                else MaterialTheme.colorScheme.onPrimary
+                                tint = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
                     }

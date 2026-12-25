@@ -27,4 +27,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "insurance"
 include(":app")
+include(":core-ui")
+include(":shop")
  

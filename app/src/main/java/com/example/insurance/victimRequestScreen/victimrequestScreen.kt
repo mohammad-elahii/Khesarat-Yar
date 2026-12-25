@@ -1,11 +1,12 @@
 package com.example.insurance.victimRequestScreen
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,365 +22,465 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
+import coil3.compose.AsyncImage
 import com.example.insurance.R
-import com.example.insurance.components.bottomNavItems
-import com.example.insurance.ui.theme.gradient
-import io.ktor.util.hex
-
-enum class RequestFilter(val displayName: String) {
-    ALL("همه"),
-    PENDING("در انتظار"),
-    DONE("تکمیل شده")
-}
-
-data class Requests(
-    val info: String,
-    val carType: String,
-    val color: String,
-    val location: String,
-    val date: String,
-    val description: String,
-    val situation: Boolean, // true = completed, false = pending
-    val emergency: Boolean = false
-)
-
-val requests = listOf(
-    Requests(
-        info = "خوردگی گلگیر جلو",
-        carType = "پژو پارس TU5",
-        color = "سفید",
-        location = "مشهد",
-        date = "4/1/1405",
-        description = "گلگیر جلو سمت راننده ضربه خورده و لقه",
-        situation = true,
-        emergency = false
-    ),
-
-    Requests(
-        info = "تو رفتگی در شاگرد",
-        carType = "پژو پارس TU5",
-        color = "سفید",
-        location = "مشهد",
-        date = "11/12/1404",
-        description = "گلگیر جلو سمت راننده ضربه خورده و لقه",
-        situation = true,
-        emergency = false
-    ),
-
-    Requests(
-        info = "تنظیم فرمان",
-        carType = "پژو پارس TU5",
-        color = "سفید",
-        location = "مشهد",
-        date = "14/09/1404",
-        description = "گلگیر جلو سمت راننده ضربه خورده و لقه",
-        situation = false,
-        emergency = false
-    ),
-    Requests(
-        info = "تعویض لنت های جلو",
-        carType = "پژو پارس TU5",
-        color = "سفید",
-        location = "مشهد",
-        date = "12/10/1404",
-        description = "گلگیر جلو سمت راننده ضربه خورده و لقه",
-        situation = false,
-        emergency = false
-    )
-
-
-)
+import com.example.insurance.core.ui.R as CoreUiR
+import com.example.insurance.data.model.RepairRequest
+import com.example.insurance.data.model.RequestFilter
+import com.example.insurance.ui.components.EmptyStateView
+import com.example.insurance.ui.theme.completedGreen
+import com.example.insurance.ui.theme.errorLight
+import com.example.insurance.ui.theme.urgentOrange
+import kotlinx.coroutines.delay
 
 @Composable
 fun VictimRequestScreen(
-    modifier: Modifier = Modifier,
-    requests: List<Requests> = com.example.insurance.victimRequestScreen.requests,
-    navController: NavController,
+    filteredRequests: List<RepairRequest>,
+    totalRequestCount: Int,
+    selectedFilter: RequestFilter,
+    highlightedRequestId: String?,
+    onFilterSelected: (RequestFilter) -> Unit,
+    onHighlightConsumed: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    var selectedFilter by remember { mutableStateOf(RequestFilter.ALL) }
-
-    val filteredRequests = remember(requests, selectedFilter) {
-        when (selectedFilter) {
-            RequestFilter.ALL -> requests
-            RequestFilter.PENDING -> requests.filter { !it.situation }
-            RequestFilter.DONE -> requests.filter { it.situation }
+    LaunchedEffect(highlightedRequestId) {
+        if (highlightedRequestId != null) {
+            delay(3_000)
+            onHighlightConsumed()
         }
     }
 
     Scaffold(
-        containerColor = Color.Transparent,
-
-        ) { padding ->
-
-        Card(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            colors = CardDefaults.cardColors(
-                MaterialTheme.colorScheme.primary
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = 108.dp
             ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (filteredRequests.isEmpty() && requests.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
+            item(key = "requests_header") {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "نتیجه‌ای یافت نشد",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
+                        text = "درخواست‌های من",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
                     )
-                }
-            } else if (requests.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "${filteredRequests.size} درخواست • برای مشاهده وضعیت و جزئیات لمس کنید",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    HorizontalDivider(
+                        thickness = 0.8.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_submit),
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "هنوز درخواستی ثبت نکرده اید",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "برای ثبت درخواست جدید روی دکمه + کلیک کنید",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.5f)
-                        )
-                    }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .fillMaxSize()
-                ) {
-                    item {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "درخواست های من",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "${filteredRequests.size} درخواست",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Divider(
-                            thickness = 0.8.dp,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Spacer(Modifier.height(8.dp))
-                    }
-
-                    item {
-                        LazyRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(RequestFilter.entries) { filter ->
-                                FilterChip(
-                                    selected = selectedFilter == filter,
-                                    onClick = { selectedFilter = filter },
-                                    label = {
-                                        Text(
-                                            filter.displayName,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            modifier = Modifier.padding(horizontal = 16.dp),
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(50),
-                                    colors = FilterChipDefaults.filterChipColors(
-
-                                        containerColor = MaterialTheme.colorScheme.onBackground,
-                                        labelColor = MaterialTheme.colorScheme.secondary,
-                                        selectedContainerColor = MaterialTheme.colorScheme.secondary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.primary,
+                        items(
+                            items = RequestFilter.entries,
+                            key = { it.name }
+                        ) { filter ->
+                            val isSelected = selectedFilter == filter
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { onFilterSelected(filter) },
+                                label = {
+                                    Text(
+                                        text = filter.displayName,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.padding(horizontal = 8.dp)
                                     )
+                                },
+                                shape = RoundedCornerShape(50),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = isSelected,
+                                    borderColor = MaterialTheme.colorScheme.outlineVariant
                                 )
-                            }
+                            )
                         }
-                        Spacer(Modifier.height(8.dp))
-                    }
-
-                    items(filteredRequests) { request ->
-                        RequestItems(request)
-                        Spacer(Modifier.height(8.dp))
                     }
                 }
             }
 
-
+            if (totalRequestCount == 0) {
+                item(key = "empty_all_requests") {
+                    EmptyStateView(
+                        iconRes = CoreUiR.drawable.ic_submit,
+                        title = "هنوز درخواستی ثبت نکرده‌اید",
+                        subtitle = "برای ثبت درخواست جدید روی دکمه ثبت در نوار پایین کلیک کنید"
+                    )
+                }
+            } else if (filteredRequests.isEmpty()) {
+                item(key = "empty_filtered_requests") {
+                    EmptyStateView(
+                        iconRes = CoreUiR.drawable.ic_list,
+                        title = "درخواستی در این دسته‌بندی یافت نشد",
+                        subtitle = "فیلتر دیگری را انتخاب کنید"
+                    )
+                }
+            } else {
+                items(
+                    items = filteredRequests,
+                    key = { it.id }
+                ) { request ->
+                    RequestItemCard(
+                        request = request,
+                        isHighlighted = request.id == highlightedRequestId
+                    )
+                }
+            }
         }
     }
 }
 
-
 @Composable
-fun RequestItems(requests: Requests) {
+fun RequestItemCard(
+    request: RepairRequest,
+    isHighlighted: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    var expanded by rememberSaveable(request.id) { mutableStateOf(isHighlighted) }
+
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp),
-        onClick = {},
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.onBackground
-        )
+        modifier = modifier.fillMaxWidth(),
+        onClick = { expanded = !expanded },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            width = if (isHighlighted) 1.5.dp else 1.dp,
+            color = if (isHighlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isHighlighted) 3.dp else 1.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
-                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
-                .background(color = MaterialTheme.colorScheme.onBackground)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.Start,
-            verticalAlignment = Alignment.Top
+                .fillMaxWidth()
+                .padding(14.dp)
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .background(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = CircleShape
-                    )
-                    .padding(12.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Start,
+                verticalAlignment = Alignment.Top
             ) {
-                if (requests.situation) {
-                    Icon(
-                        painterResource(R.drawable.ic_normal),
-                        contentDescription = null,
-                        tint = Color(0XFF9EC57F),
-                        modifier = Modifier.size(24.dp)
-                    )
-                } else {
-                    Icon(
-                        painterResource(R.drawable.ic_urgent),
-                        contentDescription = null,
-                        tint = Color(0XFFE45826),
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
-            Column(modifier = Modifier.padding(start = 8.dp)) {
-                Row(
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .padding(end = 4.dp)
-                        .fillMaxWidth()
+                        .size(46.dp)
                         .background(
-                            MaterialTheme.colorScheme.primary,
-                            RoundedCornerShape(30)
+                            color = if (request.isCompleted) {
+                                completedGreen.copy(alpha = 0.12f)
+                            } else {
+                                urgentOrange.copy(alpha = 0.12f)
+                            },
+                            shape = CircleShape
                         )
                 ) {
-                    Column(
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                    Icon(
+                        painter = painterResource(
+                            if (request.isCompleted) R.drawable.ic_normal else R.drawable.ic_urgent
+                        ),
+                        contentDescription = if (request.isCompleted) "تکمیل شده" else "در انتظار",
+                        tint = if (request.isCompleted) completedGreen else urgentOrange,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
 
-                        ) {
+                Spacer(Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            requests.info,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            fontSize = 18.sp,
-                            color = MaterialTheme.colorScheme.onPrimary
+                            text = request.info,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (request.isEmergency) {
+                            Spacer(Modifier.width(6.dp))
+                            Box(
+                                modifier = Modifier
+                                    .background(
+                                        color = errorLight.copy(alpha = 0.14f),
+                                        shape = RoundedCornerShape(50)
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "فوری",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = errorLight
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(3.dp))
+
+                    Text(
+                        text = "${request.carType} • ${request.color}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (!request.targetShopName.isNullOrBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "ارسال‌شده برای: ${request.targetShopName}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RequestMetaPill {
+                            Icon(
+                                painter = painterResource(CoreUiR.drawable.ic_location),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = request.location,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        RequestMetaPill {
+                            Text(
+                                text = request.date,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        RequestMetaPill(
+                            backgroundColor = if (request.isCompleted) {
+                                completedGreen.copy(alpha = 0.14f)
+                            } else {
+                                urgentOrange.copy(alpha = 0.14f)
+                            }
+                        ) {
+                            Text(
+                                text = if (request.isCompleted) "تکمیل شده" else "در انتظار",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (request.isCompleted) completedGreen else urgentOrange
+                            )
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 14.dp)
+                ) {
+                    HorizontalDivider(
+                        thickness = 0.8.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+
+                    // 3-step Status Timeline
+                    RequestStatusTimeline(currentStep = request.timelineStep)
+
+                    Spacer(Modifier.height(12.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = "توضیحات درخواست",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "${requests.carType} - ${requests.color}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontSize = 14.sp,
+                            text = request.description,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
+                    }
 
+                    if (request.imageUris.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(items = request.imageUris, key = { it }) { uri ->
+                                AsyncImage(
+                                    model = uri,
+                                    contentDescription = "تصویر پیوست‌شده",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                )
+                            }
+                        }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Row() {
-                    Row(
-                        modifier = Modifier
-                            .background(
-                                color = MaterialTheme.colorScheme.primary,
-                                shape = RoundedCornerShape(30)
-                            )
-                            .padding(top = 4.dp, end = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_location),
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-
-                        Text(
-                            requests.location,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-
-                    Spacer(Modifier.width(8.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .background(
-                                color = MaterialTheme.colorScheme.primary,
-                                shape = RoundedCornerShape(30)
-                            )
-                            .padding(all = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-
-                        Text(
-                            requests.date,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    }
-                }
-
             }
         }
+    }
+}
+
+@Composable
+private fun RequestStatusTimeline(currentStep: Int) {
+    val steps = listOf("ثبت شده", "دریافت پیشنهادها", "تکمیل شده")
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        steps.forEachIndexed { index, label ->
+            val isReached = index <= currentStep
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.weight(1f)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Leading connector
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(2.dp)
+                            .background(
+                                when {
+                                    index == 0 -> Color.Transparent
+                                    isReached -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.outlineVariant
+                                }
+                            )
+                    )
+
+                    // Step node
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isReached) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isReached) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_done),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(11.dp)
+                            )
+                        }
+                    }
+
+                    // Trailing connector
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(2.dp)
+                            .background(
+                                when {
+                                    index == steps.lastIndex -> Color.Transparent
+                                    index < currentStep -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.colorScheme.outlineVariant
+                                }
+                            )
+                    )
+                }
+
+                Spacer(Modifier.height(6.dp))
+
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (isReached) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isReached) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RequestMetaPill(
+    backgroundColor: Color = MaterialTheme.colorScheme.surfaceVariant,
+    content: @Composable () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .background(color = backgroundColor, shape = RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        content()
     }
 }
